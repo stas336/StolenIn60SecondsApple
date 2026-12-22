@@ -2,7 +2,7 @@ import Foundation
 
 extension Game {
     // Bridge only library calls referenced by the supplied game. Virtual
-    // canvas methods are resolved to the game's overrides by the generator.
+    // canvas calls go directly to the game's Swift implementations.
     @discardableResult
     func midp(_ type: String, _ method: String, _ signature: String,
               _ receiver: Int?, _ a: [Int]) throws -> Int {
@@ -12,7 +12,6 @@ extension Game {
             let value = try object(ref)
             switch type {
             case "Integer", "Short": value.number = a[0]
-            case "Command": value.number = a[1]
             case "ByteArrayInputStream": value.data = try object(a[0]).data
             case "DataInputStream", "DataOutputStream":
                 _ = try object(a[0])
@@ -22,13 +21,12 @@ extension Game {
         case "currentTimeMillis": return now
         case "sleep":
             // Capture the original splash screens without blocking UIKit.
-            if a[0] == 2000 { splashFrames.append(try snapshot()) }
-        case "getAppProperty": return string("1.9.2")
+            if a[0] == Self.splashMilliseconds { try captureSplash() }
         case "getClass", "getDisplay", "getRuntime", "getDefaultFont": return midlet
         case "getResourceAsStream":
-            guard let data = try? resource(a[0]) else { return 0 }
+            guard let data = try? resource(named: text(a[0])) else { return 0 }
             return bytes(data)
-        case "getCommandType", "intValue", "shortValue": return try object(ref).number
+        case "intValue", "shortValue": return try object(ref).number
         case "byteValue": return try narrow8(object(ref).number)
         case "nextInt": return Int(Int32.random(in: .min ... .max))
         case "freeMemory", "totalMemory": return 32 * 1024 * 1024
@@ -76,8 +74,7 @@ extension Game {
                 let index = s.range(of: needle, options: .literal, range: range).location
                 return index == NSNotFound ? -1 : index
             }
-        case "createImage":
-            return a.count == 2 ? try surface(a[0], a[1]) : try png(a[0])
+        case "createImage": return try surface(a[0], a[1])
         case "getWidth": return type == "Image" ? try object(ref).width : Self.width
         case "getHeight":
             if type == "Font" { return 16 }
@@ -103,7 +100,7 @@ extension Game {
             try object(player).link = a[0]
             return player
         case "close", "gc", "setCurrent", "setFullScreenMode", "addCommand", "removeCommand",
-             "setCommandListener", "flushGraphics", "notifyPaused", "platformRequest":
+             "setCommandListener", "flushGraphics", "platformRequest":
             return 0
         default:
             switch type {

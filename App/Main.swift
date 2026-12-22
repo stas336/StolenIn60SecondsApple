@@ -23,10 +23,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class GameController: UIViewController {
+    private enum Status {
+        case ready, interrupted, closed
+    }
+
     private var game = Game(resources: Bundle.main.bundleURL.appendingPathComponent("dat"), storage: .standard)
     private var timer: Timer?
-    private var failed = false
-    private var hasExited = false
+    private var status = Status.ready
     private var splashTicks = 0
 
     override var prefersStatusBarHidden: Bool { true }
@@ -50,7 +53,7 @@ final class GameController: UIViewController {
     }
 
     private func boot() {
-        failed = false
+        status = .ready
         splashTicks = 0
         do {
             try game.boot()
@@ -59,7 +62,6 @@ final class GameController: UIViewController {
     }
 
     private func restart() {
-        hasExited = false
         game = Game(resources: game.resources, storage: game.storage)
         boot()
         if view.window?.windowScene?.activationState == .foregroundActive { setPlaying(true) }
@@ -67,9 +69,8 @@ final class GameController: UIViewController {
 
     private func exitGame() throws {
         try game.finish()
-        hasExited = true
-        timer?.invalidate()
-        timer = nil
+        status = .closed
+        stopTimer()
         guard let session = view.window?.windowScene?.session else {
             showClosedGame()
             return
@@ -81,7 +82,7 @@ final class GameController: UIViewController {
     }
 
     private func showClosedGame() {
-        guard hasExited else { return }
+        guard status == .closed else { return }
         view.layer.contents = nil
         let alert = UIAlertController(title: "Game closed",
                                       message: "Swipe up to go Home, or play again.",
@@ -93,8 +94,9 @@ final class GameController: UIViewController {
     }
 
     private func interrupt(_ error: Error) {
-        guard !failed else { return }
-        failed = true
+        guard status == .ready else { return }
+        status = .interrupted
+        stopTimer()
         NSLog("Game interrupted: %@", String(describing: error))
         Task { @MainActor [weak self] in
             let alert = UIAlertController(title: "Game interrupted",
@@ -109,48 +111,55 @@ final class GameController: UIViewController {
 
     func setPlaying(_ active: Bool) {
         loadViewIfNeeded()
-        guard !hasExited, active != (timer != nil) else { return }
+        guard status == .ready, active != (timer != nil) else { return }
         do {
             if active {
+                if !game.isRunning && !game.shouldExit { try game.resume() }
                 let interval = Double(Game.frameMilliseconds) / 1000
-                let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.render() }
+                let timer = Timer(timeInterval: interval, repeats: true) { [weak self] timer in
+                    guard let self else {
+                        timer.invalidate()
+                        return
+                    }
+                    MainActor.assumeIsolated { self.render() }
                 }
                 self.timer = timer
                 RunLoop.main.add(timer, forMode: .common)
-                if !failed && game.running == 0 && game.quitting == 0 { try game.resume() }
             } else {
-                timer?.invalidate()
-                timer = nil
-                if !failed && game.running != 0 { try game.pause() }
+                stopTimer()
+                if game.isRunning { try game.pause() }
             }
         } catch { interrupt(error) }
     }
 
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
     private func advanceSplash() {
-        game.splashFrames.removeFirst()
+        game.advanceSplash()
         splashTicks = 0
     }
 
     private func render() {
-        guard !failed, !hasExited else { return }
+        guard status == .ready else { return }
         do {
-            if game.quitting != 0 && game.running == 0 {
+            if game.shouldExit {
                 try exitGame()
                 return
             }
-            if game.splashFrames.isEmpty { try game.tick(at: game.now + Game.frameMilliseconds) }
             if let splash = game.splashFrames.first {
                 view.layer.contents = splash
                 splashTicks += 1
-                if splashTicks >= 2000 / Game.frameMilliseconds { advanceSplash() }
+                if splashTicks >= Game.splashMilliseconds / Game.frameMilliseconds { advanceSplash() }
             } else {
-                view.layer.contents = try game.snapshot()
+                view.layer.contents = try game.advanceFrame()
             }
         } catch { interrupt(error) }
     }
 
-    private var acceptsInput: Bool { timer != nil && !failed && game.running != 0 }
+    private var acceptsInput: Bool { timer != nil && game.isRunning }
 
     private func handle(_ touches: Set<UITouch>, down: Bool) {
         guard acceptsInput, let touch = touches.first, !view.bounds.isEmpty else { return }
@@ -164,8 +173,7 @@ final class GameController: UIViewController {
         let x = Int((point.x - bounds.minX) * CGFloat(Game.width) / bounds.width)
         let y = Int((point.y - bounds.minY) * CGFloat(Game.height) / bounds.height)
         do {
-            if down { try game.press(game.canvas, x, y) }
-            else { try game.releaseTouch(game.canvas, x, y) }
+            try game.touch(x: x, y: y, pressed: down)
         } catch { interrupt(error) }
     }
 
@@ -198,8 +206,7 @@ final class GameController: UIViewController {
             code = Int(ascii)
         }
         do {
-            if down { try game.keyDown(game.canvas, code) }
-            else { try game.keyUp(game.canvas, code) }
+            try game.key(code, pressed: down)
         } catch { interrupt(error) }
         return true
     }

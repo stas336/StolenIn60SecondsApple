@@ -39,9 +39,11 @@ final class GameObject {
 
 @MainActor
 final class Game {
+    static let version = "1.9.2"
     static let width = 480
     static let height = 640
     static let frameMilliseconds = 60
+    static let splashMilliseconds = 2_000
 
     let resources: URL
     let storage: UserDefaults
@@ -51,7 +53,10 @@ final class Game {
     private(set) var midlet = 0
     private var heap: [Int: GameObject] = [:]
     private var nextHandle = 1 << 48
-    var splashFrames: [CGImage] = []
+    private(set) var splashFrames: [CGImage] = []
+
+    var isRunning: Bool { running != 0 }
+    var shouldExit: Bool { quitting != 0 && !isRunning }
 
     init(resources: URL, storage: UserDefaults) {
         self.resources = resources
@@ -65,14 +70,34 @@ final class Game {
         try resume()
     }
 
-    func pause() throws { try pauseGame(midlet) }
-    func resume() throws { try startGame(midlet) }
-    func finish() throws { try destroyGame(midlet, 1) }
+    func touch(x: Int, y: Int, pressed: Bool) throws {
+        if pressed {
+            try press(canvas, x, y)
+        } else {
+            try releaseTouch(canvas, x, y)
+        }
+    }
 
-    func tick(at time: Int) throws {
+    func key(_ code: Int, pressed: Bool) throws {
+        if pressed {
+            try keyDown(canvas, code)
+        } else {
+            try keyUp(canvas, code)
+        }
+    }
+
+    func captureSplash() throws { splashFrames.append(try snapshot()) }
+    func advanceSplash() { splashFrames.removeFirst() }
+
+    func advanceFrame() throws -> CGImage {
+        try tick(at: now + Self.frameMilliseconds)
+        return try snapshot()
+    }
+
+    private func tick(at time: Int) throws {
         let previous = now
         now = time
-        if running != 0 && busy == 0 {
+        if isRunning && busy == 0 {
             try updateGame(canvas, previous)
             try drawGame(canvas)
         }
@@ -171,9 +196,9 @@ final class Game {
         Data(try object(ref).data.map { UInt8(truncatingIfNeeded: $0) })
     }
 
-    func resource(_ ref: Int) throws -> Data {
-        let name = try (text(ref) as NSString).lastPathComponent
-        return try Data(contentsOf: resources.appendingPathComponent(name))
+    func resource(named name: String) throws -> Data {
+        let filename = (name as NSString).lastPathComponent
+        return try Data(contentsOf: resources.appendingPathComponent(filename))
     }
 
     func midiPlayer(_ data: Data) throws -> AVMIDIPlayer {
@@ -199,11 +224,9 @@ final class Game {
             value.playback += 1
             value.player?.stop()
         case "start":
-            #if !HEADLESS
             if value.player == nil { value.player = try? midiPlayer(binary(value.link)) }
             value.playback += 1
             playTrack(ref, generation: value.playback, count: value.number)
-            #endif
         default: break
         }
     }

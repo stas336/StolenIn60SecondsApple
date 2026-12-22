@@ -10,8 +10,8 @@ private unless you have permission to distribute them.
 Open [Game.xcodeproj](Game.xcodeproj) with Xcode, select **Game**, choose an
 iPad simulator and press **Run**. For a physical iPad, select your development
 team under **Signing & Capabilities** and use a unique bundle identifier.
-The target supports iPadOS 17 and later. No Java installation, package manager
-or generation step is needed to build the included sources.
+The target supports iPadOS 17 and later and builds directly from the Swift
+sources and bundled assets.
 
 * Tap to skip each logo. Tap the green check at the bottom left to continue.
 * Choose **Game → Training**. In the office, tap a character or the plan to
@@ -36,36 +36,16 @@ or generation step is needed to build the included sources.
   The bundle identifier, record keys and save format match the previous port.
 * [Graphics.swift](App/Graphics.swift) renders the original sprites, text,
   clipping regions and offscreen buffers with Core Graphics.
-* [Game.swift](App/Game.swift) contains the game methods generated from the
-  JAR. [classes.rb](Tools/classes.rb) reads the CLDC classes and
-  [translate.rb](Tools/translate.rb) converts each method into a Swift function.
-  The translator resolves stack slots to local variables and branches to
-  Swift control flow before compilation. Obfuscated names remain where their
-  meanings are unknown. Change the generator rather than editing its output.
+* [Game.swift](App/Game.swift) contains the Swift translation of the original
+  game logic. Obfuscated names remain where their meanings are unknown.
 
-Network requests and external links are disabled,
-and the ad SDK is not bundled. The original MIDI files use a small synthesized
-SoundFont from [bank.rb](Tools/bank.rb), so instruments differ from an old phone.
+Network requests and external links are disabled. The original MIDI files
+play through the bundled SoundFont, so instruments differ from an old phone.
 
-## Verification
-
-The [Swift test harness](Tools/Test.swift) runs on macOS with Xcode.
-Ruby is needed only to regenerate the sources and SoundFont.
+## Command-line build
 
 ```sh
-# Optional: regenerate from the exact supplied JAR (checks SHA-256).
-sh Tools/regenerate.sh
-
-# Compile the Mac test harness and replay the Training route.
-sh Tools/test.sh
+xcodebuild -project Game.xcodeproj -scheme Game -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/xcode \
+  CODE_SIGNING_ALLOWED=NO build
 ```
-
-The test uses a separate defaults suite, checks MIDI loading and startup,
-replays touch inputs through the first planning screen, checks pause/resume,
-and exercises the game's save/load methods and main-menu Exit action. It writes frames to
-`.build/NNN.png`. Pass custom events as `frame:x:y` or `frame:keycode` to
-replace the default route, e.g. `sh Tools/test.sh 25:40:610 45:240:165`.
-Frame numbers exclude the display time of the splash screens.
-
-This is a development build, not a signed distribution package. The test
-does not cover every mission, physical-device audio, or App Store readiness.

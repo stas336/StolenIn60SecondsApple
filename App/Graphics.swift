@@ -32,8 +32,8 @@ extension Game {
         context.setLineDash(phase: 0, lengths: [])
     }
 
-    func png(_ ref: Int) throws -> Int {
-        guard let source = try CGImageSourceCreateWithData(resource(ref) as CFData, nil),
+    func png(named name: String) throws -> Int {
+        guard let source = try CGImageSourceCreateWithData(resource(named: name) as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw Fault.resource }
         let id = make("Image")

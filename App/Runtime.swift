@@ -1,0 +1,210 @@
+import Foundation
+import CoreGraphics
+import AVFoundation
+
+// The legacy int/short/byte operations truncate instead of trapping.
+func narrow32(_ x: Int) -> Int { Int(Int32(truncatingIfNeeded: x)) }
+func narrow16(_ x: Int) -> Int { Int(Int16(truncatingIfNeeded: x)) }
+func narrow8(_ x: Int) -> Int { Int(Int8(truncatingIfNeeded: x)) }
+func unsigned16(_ x: Int) -> Int { Int(UInt16(truncatingIfNeeded: x)) }
+func divisor(_ x: Int) throws -> Int {
+    guard x != 0 else { throw Fault.arithmetic }
+    return x
+}
+
+enum Fault: Error {
+    case arithmetic, game, invalidReference, bounds, resource, format, offline
+}
+
+final class GameObject {
+    let type: String
+    var data: [Int] = []
+    var keys: [Int] = []
+    var fields: [Int: Int] = [:]
+    var text = ""
+    var number = 0
+    var link = 0
+    var cursor = 0
+    var marked = false
+    var player: AVMIDIPlayer?
+    var playback = 0
+    var context: CGContext?
+    var image: CGImage?
+    var width: Int { image?.width ?? context?.width ?? 0 }
+    var height: Int { image?.height ?? context?.height ?? 0 }
+
+    init(_ type: String) { self.type = type }
+    deinit { player?.stop() }
+}
+
+@MainActor
+final class Game {
+    static let width = 480
+    static let height = 640
+    static let frameMilliseconds = 60
+
+    let resources: URL
+    let storage: UserDefaults
+    var globals = [Int](repeating: 0, count: Game.fieldCount)
+    private(set) var now = 0
+    private(set) var screen = 0
+    private(set) var midlet = 0
+    private var heap: [Int: GameObject] = [:]
+    private var nextHandle = 1 << 48
+    var splashFrames: [CGImage] = []
+
+    init(resources: URL, storage: UserDefaults) {
+        self.resources = resources
+        self.storage = storage
+    }
+
+    func boot() throws {
+        screen = try surface(Self.width, Self.height)
+        midlet = make("MM")
+        try initializeGame()
+        try resume()
+    }
+
+    func pause() throws { try pauseGame(midlet) }
+    func resume() throws { try startGame(midlet) }
+    func finish() throws { try destroyGame(midlet, 1) }
+
+    func tick(at time: Int) throws {
+        let previous = now
+        now = time
+        if running != 0 && busy == 0 {
+            try updateGame(canvas, previous)
+            try drawGame(canvas)
+        }
+        collect()
+    }
+
+    func snapshot() throws -> CGImage {
+        guard let frame = try object(screen).context?.makeImage() else { throw Fault.resource }
+        return frame
+    }
+
+    // Handles are outside the 32-bit number range. Only collect between
+    // calls into the game, when no generated method holds temporary roots.
+    private func collect() {
+        var roots = globals + [screen, midlet]
+        while let ref = roots.popLast() {
+            guard ref >= 1 << 48, let value = heap[ref], !value.marked else { continue }
+            value.marked = true
+            roots.append(value.link)
+            roots.append(contentsOf: value.fields.values)
+            roots.append(contentsOf: value.keys)
+            if value.type != "[B" { roots.append(contentsOf: value.data) }
+        }
+        for id in heap.keys where heap[id]?.marked == false { heap.removeValue(forKey: id) }
+        for value in heap.values { value.marked = false }
+    }
+
+    func make(_ type: String) -> Int {
+        nextHandle += 1
+        heap[nextHandle] = GameObject(type)
+        return nextHandle
+    }
+
+    func object(_ ref: Int) throws -> GameObject {
+        guard let value = heap[ref] else { throw Fault.invalidReference }
+        return value
+    }
+
+    func isType(_ ref: Int, _ type: String) -> Int { heap[ref]?.type == type ? 1 : 0 }
+
+    func values(_ data: [Int], _ type: String = "array") -> Int {
+        let ref = make(type)
+        heap[ref]?.data = data
+        return ref
+    }
+
+    func array(_ count: Int, _ type: String = "array") throws -> Int {
+        guard (0...16_000_000).contains(count) else { throw Fault.bounds }
+        return values(Array(repeating: 0, count: count), type)
+    }
+
+    func matrix(_ rows: Int, _ cols: Int, _ type: String) throws -> Int {
+        let ref = try array(rows)
+        let matrix = try object(ref)
+        for i in 0..<rows { matrix.data[i] = try array(cols, type) }
+        return ref
+    }
+
+    func element(_ ref: Int, _ index: Int) throws -> Int {
+        let value = try object(ref)
+        guard value.data.indices.contains(index) else { throw Fault.bounds }
+        return value.data[index]
+    }
+
+    func store(_ ref: Int, _ index: Int, _ item: Int) throws {
+        let value = try object(ref)
+        guard value.data.indices.contains(index) else { throw Fault.bounds }
+        value.data[index] = item
+    }
+
+    func string(_ text: String) -> Int {
+        let ref = make("String")
+        heap[ref]?.text = text
+        return ref
+    }
+
+    func text(_ ref: Int) throws -> String {
+        if ref == 0 { return "null" }
+        let value = try object(ref)
+        return ["Integer", "Short"].contains(value.type) ? String(value.number) : value.text
+    }
+
+    func equal(_ a: Int, _ b: Int) -> Bool {
+        if a == b { return true }
+        guard let lhs = heap[a], let rhs = heap[b], lhs.type == rhs.type else { return false }
+        switch lhs.type {
+        case "String": return lhs.text == rhs.text
+        case "Integer", "Short": return lhs.number == rhs.number
+        default: return false
+        }
+    }
+
+    func bytes(_ data: Data) -> Int { values(data.map { Int(Int8(bitPattern: $0)) }, "[B") }
+
+    func binary(_ ref: Int) throws -> Data {
+        Data(try object(ref).data.map { UInt8(truncatingIfNeeded: $0) })
+    }
+
+    func resource(_ ref: Int) throws -> Data {
+        let name = try (text(ref) as NSString).lastPathComponent
+        return try Data(contentsOf: resources.appendingPathComponent(name))
+    }
+
+    func midiPlayer(_ data: Data) throws -> AVMIDIPlayer {
+        try AVMIDIPlayer(data: data, soundBankURL: resources.appendingPathComponent("Pocket.sf2"))
+    }
+
+    private func playTrack(_ ref: Int, generation: Int, count: Int) {
+        guard let value = heap[ref], value.playback == generation, let player = value.player else { return }
+        player.currentPosition = 0
+        player.play { [weak self] in
+            guard count == -1 || count > 1 else { return }
+            Task { @MainActor [weak self] in
+                self?.playTrack(ref, generation: generation, count: count < 0 ? -1 : count - 1)
+            }
+        }
+    }
+
+    func audio(_ ref: Int, _ method: String, _ args: [Int]) throws {
+        let value = try object(ref)
+        switch method {
+        case "setLoopCount": value.number = args[0]
+        case "stop":
+            value.playback += 1
+            value.player?.stop()
+        case "start":
+            #if !HEADLESS
+            if value.player == nil { value.player = try? midiPlayer(binary(value.link)) }
+            value.playback += 1
+            playTrack(ref, generation: value.playback, count: value.number)
+            #endif
+        default: break
+        }
+    }
+}

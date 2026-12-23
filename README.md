@@ -1,4 +1,4 @@
-# Stolen in 60 Seconds — iPad port
+# Stolen in 60 Seconds — Apple port
 
 This is a native Swift 6 port of the supplied English MIDP 2.0 build (1.9.2).
 The app uses UIKit and does not embed a JVM. The original artwork, text, levels,
@@ -7,11 +7,17 @@ private unless you have permission to distribute them.
 
 ## Play
 
-Open [Game.xcodeproj](Game.xcodeproj) with Xcode, select **Game**, choose an
-iPad simulator and press **Run**. For a physical iPad, select your development
-team under **Signing & Capabilities** and use a unique bundle identifier.
-The target supports iPadOS 17 and later and builds directly from the Swift
-sources and bundled assets.
+Open [Game.xcodeproj](Game.xcodeproj) in Xcode and choose the scheme for your
+device. All three builds share the Swift sources and bundled assets.
+
+| Scheme | Run destination | Minimum version |
+| --- | --- | --- |
+| **Stolen in 60 Seconds** | iPad | iPadOS 17 |
+| **Stolen in 60 Seconds iPhone** | iPhone | iOS 17 |
+| **Stolen in 60 Seconds Mac** | My Mac (Mac Catalyst) on Apple Silicon | macOS 14 |
+
+For a physical iPhone or iPad, select your development team under
+**Signing & Capabilities** and use a unique bundle identifier.
 
 * Tap to skip each logo. Tap the green check at the bottom left to continue.
 * Choose **Game → Training**. In the office, tap a character or the plan to
@@ -20,10 +26,10 @@ sources and bundled assets.
 * Use the original on-screen controls. With a hardware keyboard, arrows move,
   Return/Space selects, Tab/Escape act as the left/right soft keys, and
   digits, `*` and `#` work as on a phone.
-* The complete 480 × 640 game canvas scales to fill the iPad window without
+* The complete 480 × 640 game canvas scales to fill the window without
   cropping. Portrait is closest to the original proportions.
 * Tap **Exit** in the main menu to select it, then tap it again to close
-  the game window. If iPadOS declines the request, the game stops and shows
+  the game window. If the system declines the request, the game stops and shows
   a **Play Again** option. Saves and settings remain in local app storage.
 
 ## Swift source
@@ -44,8 +50,77 @@ play through the bundled SoundFont, so instruments differ from an old phone.
 
 ## Command-line build
 
+Run `./build.sh --help` for the package and test commands.
+
 ```sh
-xcodebuild -project Game.xcodeproj -scheme Game -configuration Debug \
+xcodebuild -project Game.xcodeproj -scheme 'Stolen in 60 Seconds' -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/xcode \
   CODE_SIGNING_ALLOWED=NO build
 ```
+
+### Build an IPA
+
+For a signed development IPA, set up signing under **Signing & Capabilities**
+in Xcode and make sure your development provisioning profile includes the device.
+Then run the command below to export `.build/ipa/Stolen-in-60-Seconds-iPad.ipa`.
+
+```sh
+./build.sh ipa
+```
+
+You can override the project's signing team and bundle identifier for this build.
+
+```sh
+DEVELOPMENT_TEAM=YOUR_TEAM_ID BUNDLE_ID=com.example.stolen60 ./build.sh ipa
+```
+
+To package the device build for signing later, run the command below. It writes
+`.build/ipa/unsigned/Stolen-in-60-Seconds-iPad.ipa`, which requires signing before installation.
+
+```sh
+./build.sh ipa --unsigned
+```
+
+Add `--iphone` to either command for the iPhone target. Both commands use the
+filename `Stolen-in-60-Seconds-iPhone.ipa` in their respective output directories.
+
+### Package the Mac app
+
+Run `./build.sh mac` to build and verify the arm64 Mac Catalyst app and create
+`.build/mac/Stolen-in-60-Seconds-macOS-arm64.zip`. The app uses ad hoc signing.
+
+Run `./build.sh packages` to build and verify all three release packages and
+collect them in `.build/release`. Pass a directory to choose a different location.
+
+## GitHub Actions releases
+
+[Prerelease](.github/workflows/prerelease.yml) runs the gameplay replay as a
+test job on pull requests and pushes to `master`. A push to `master` that passes
+the test job builds and verifies all three packages and publishes a prerelease
+tagged `build-<commit SHA>`.
+
+To publish a versioned [Release](.github/workflows/release.yml), open
+**Actions → Release → Run workflow**, select `master`, and enter a version
+such as `1.0` or `build-1.1`. After the tests and builds pass, GitHub publishes
+a regular release tagged `build-1.0` or `build-1.1` for the tested commit.
+
+Release assets are `Stolen-in-60-Seconds-iPad.ipa`,
+`Stolen-in-60-Seconds-iPhone.ipa`, and
+`Stolen-in-60-Seconds-macOS-arm64.zip`.
+The mobile packages require signing before installation.
+The workflow uses the built-in GitHub token to publish, so no signing secrets
+or personal access token are needed for these builds.
+
+## Regression tests
+
+Run `./build.sh test` on macOS with Xcode. The replay checks startup, Training
+through the first planning screen, pause and resume, the legacy campaign save
+format, loading in a fresh game, and the two-step Exit action.
+It uses isolated test save data.
+Pass `--audio` to also decode all seven bundled MIDI tracks with AVFoundation
+on a Mac with Core Audio available.
+
+Run `./build.sh verify-ipa` after building the unsigned iPad IPA, or
+`./build.sh verify-ipa --iphone` for the iPhone package. It checks the ZIP,
+the device executable and family, signing status, and that the packaged assets
+match `App/dat`. Pass an IPA path to verify a different build.

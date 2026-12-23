@@ -27,7 +27,10 @@ final class GameController: UIViewController {
         case ready, interrupted, closed
     }
 
-    private var game = Game(resources: Bundle.main.bundleURL.appendingPathComponent("dat"), storage: .standard)
+    private var game = Game(
+        resources: (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("dat"),
+        storage: .standard
+    )
     private var timer: Timer?
     private var status = Status.ready
     private var splashTicks = 0
@@ -85,7 +88,7 @@ final class GameController: UIViewController {
         guard status == .closed else { return }
         view.layer.contents = nil
         let alert = UIAlertController(title: "Game closed",
-                                      message: "Swipe up to go Home, or play again.",
+                                      message: "Play again to start a new session.",
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Play Again", style: .default) { [weak self] _ in
             self?.restart()

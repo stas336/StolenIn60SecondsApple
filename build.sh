@@ -7,7 +7,7 @@ Usage: ./build.sh <command> [options]
 
   ipa [--iphone] [--unsigned]              Build an iPad or iPhone IPA
   mac                                      Build the Apple Silicon Mac ZIP
-  test [--audio]                           Run the gameplay regression replay
+  test [--audio]                           Run the regression tests
   verify-ipa [--iphone] [path/to/ipa]       Verify an unsigned device IPA
   packages [output-directory]              Build and verify all release packages
 
@@ -143,7 +143,7 @@ run_tests() (
     xcrun swiftc -swift-version 6 -parse-as-library \
         -module-cache-path "$tests_dir/ModuleCache" \
         App/Runtime.swift App/Graphics.swift App/MIDP.swift App/Game.swift \
-        Tests/Replay.swift -o "$work_dir/replay"
+        Tests/*.swift -o "$work_dir/replay"
     "$work_dir/replay" "$@"
 )
 

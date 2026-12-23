@@ -94,7 +94,7 @@ collect them in `.build/release`. Pass a directory to choose a different locatio
 
 ## GitHub Actions releases
 
-[Prerelease](.github/workflows/prerelease.yml) runs the gameplay replay as a
+[Prerelease](.github/workflows/prerelease.yml) runs the regression suite as a
 test job on pull requests and pushes to `master`. A push to `master` that passes
 the test job builds and verifies all three packages and publishes a prerelease
 tagged `build-<commit SHA>`.
@@ -113,12 +113,20 @@ or personal access token are needed for these builds.
 
 ## Regression tests
 
-Run `./build.sh test` on macOS with Xcode. The replay checks startup, Training
-through the first planning screen, pause and resume, the legacy campaign save
-format, loading in a fresh game, and the two-step Exit action.
-It uses isolated test save data.
-Pass `--audio` to also decode all seven bundled MIDI tracks with AVFoundation
-on a Mac with Core Audio available.
+Run `./build.sh test` on macOS with Xcode. The headless suite uses isolated
+test save data and starts in [GameplayCheck.swift](Tests/GameplayCheck.swift).
+
+- Startup, keyboard menu navigation, Training recruitment and equipment,
+  pause and resume, and the two-step Exit action.
+- Editing a Training route and sending Antonio along it in the live mission. [MissionChecks.swift](Tests/MissionChecks.swift)
+- Campaign serialization, Continue with a save from the initial commit, and
+  record-store behavior across a fresh game instance. [SaveChecks.swift](Tests/SaveChecks.swift)
+- MIDP streams, signed numeric conversions, array copying, and heap collection. [MIDPChecks.swift](Tests/MIDPChecks.swift)
+- Core Graphics clipping, graphics-state reset, and sprite placement. [GraphicsChecks.swift](Tests/GraphicsChecks.swift)
+- Parsing all seven bundled MIDI tracks and checking the SoundFont header. [AudioChecks.swift](Tests/AudioChecks.swift)
+
+Run `./build.sh test --audio` on a Mac with Core Audio to also check that
+AVFoundation can load the tracks with the bundled SoundFont.
 
 Run `./build.sh verify-ipa` after building the unsigned iPad IPA, or
 `./build.sh verify-ipa --iphone` for the iPhone package. It checks the ZIP,

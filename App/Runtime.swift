@@ -13,7 +13,7 @@ func divisor(_ x: Int) throws -> Int {
 }
 
 enum Fault: Error {
-    case arithmetic, game, invalidReference, bounds, resource, format, offline
+    case arithmetic, game, invalidReference, bounds, resource, format
 }
 
 final class GameObject {
@@ -25,6 +25,7 @@ final class GameObject {
     var number = 0
     var link = 0
     var cursor = 0
+    var routeStep = RouteStep()
     var marked = false
     var player: AVMIDIPlayer?
     var playback = 0
@@ -32,6 +33,16 @@ final class GameObject {
     var image: CGImage?
     var width: Int { image?.width ?? context?.width ?? 0 }
     var height: Int { image?.height ?? context?.height ?? 0 }
+
+    subscript(map field: MapObjectField) -> Int? {
+        get { fields[field.rawValue] }
+        set { fields[field.rawValue] = newValue }
+    }
+
+    subscript(crew field: CrewField) -> Int? {
+        get { fields[field.rawValue] }
+        set { fields[field.rawValue] = newValue }
+    }
 
     init(_ type: String) { self.type = type }
     deinit { player?.stop() }
@@ -44,15 +55,18 @@ final class Game {
     static let height = 640
     static let frameMilliseconds = 60
     static let splashMilliseconds = 2_000
+    private static let objectHandleBase = 1 << 48
 
     let resources: URL
     let storage: UserDefaults
     var globals = [Int](repeating: 0, count: Game.fieldCount)
+    var mission = MissionState()
+    var configuration: GameConfiguration?
     private(set) var now = 0
     private(set) var screen = 0
-    private(set) var midlet = 0
+    private var missionLayouts: [Int: MissionLayout]?
     private var heap: [Int: GameObject] = [:]
-    private var nextHandle = 1 << 48
+    private var nextHandle = Game.objectHandleBase
     private(set) var splashFrames: [CGImage] = []
 
     var isRunning: Bool { running != 0 }
@@ -65,7 +79,6 @@ final class Game {
 
     func boot() throws {
         screen = try surface(Self.width, Self.height)
-        midlet = make("MM")
         try initializeGame()
         try resume()
     }
@@ -112,9 +125,9 @@ final class Game {
     // Handles are outside the 32-bit number range. Only collect between
     // calls into the game, when no generated method holds temporary roots.
     private func collect() {
-        var roots = globals + [screen, midlet]
+        var roots = globals + mission.retainedHandles + [screen]
         while let ref = roots.popLast() {
-            guard ref >= 1 << 48, let value = heap[ref], !value.marked else { continue }
+            guard ref >= Self.objectHandleBase, let value = heap[ref], !value.marked else { continue }
             value.marked = true
             roots.append(value.link)
             roots.append(contentsOf: value.fields.values)
@@ -201,8 +214,46 @@ final class Game {
         return try Data(contentsOf: resources.appendingPathComponent(filename))
     }
 
+    func decodeResource<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
+        try JSONDecoder().decode(type, from: resource(named: name))
+    }
+
+    func missionLayout(for id: Int) throws -> MissionLayout {
+        if missionLayouts == nil {
+            missionLayouts = try decodeResource("missions.json", as: [Int: MissionLayout].self)
+        }
+        guard let layout = missionLayouts?[id] else { throw Fault.resource }
+        return layout
+    }
+
     func midiPlayer(_ data: Data) throws -> AVMIDIPlayer {
         try AVMIDIPlayer(data: data, soundBankURL: resources.appendingPathComponent("Pocket.sf2"))
+    }
+
+    func makeTrack(from stream: Int) throws -> Int {
+        _ = try object(stream)
+        let track = make("Player")
+        try object(track).link = stream
+        return track
+    }
+
+    func setLoopCount(_ track: Int, count: Int) throws {
+        try object(track).number = count
+    }
+
+    func startTrack(_ track: Int) throws {
+        let value = try object(track)
+        if value.player == nil {
+            value.player = try? midiPlayer(binary(value.link))
+        }
+        value.playback += 1
+        playTrack(track, generation: value.playback, count: value.number)
+    }
+
+    func stopTrack(_ track: Int) throws {
+        let value = try object(track)
+        value.playback += 1
+        value.player?.stop()
     }
 
     private func playTrack(_ ref: Int, generation: Int, count: Int) {
@@ -213,21 +264,6 @@ final class Game {
             Task { @MainActor [weak self] in
                 self?.playTrack(ref, generation: generation, count: count < 0 ? -1 : count - 1)
             }
-        }
-    }
-
-    func audio(_ ref: Int, _ method: String, _ args: [Int]) throws {
-        let value = try object(ref)
-        switch method {
-        case "setLoopCount": value.number = args[0]
-        case "stop":
-            value.playback += 1
-            value.player?.stop()
-        case "start":
-            if value.player == nil { value.player = try? midiPlayer(binary(value.link)) }
-            value.playback += 1
-            playTrack(ref, generation: value.playback, count: value.number)
-        default: break
         }
     }
 }

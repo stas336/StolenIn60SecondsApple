@@ -21,20 +21,20 @@ enum GraphicsChecks {
     }
 
     private static func checkClipAndReset(in game: Game) throws {
-        let surface = try game.midp("Image", "createImage", "(II)Ljavax/microedition/lcdui/Image;", nil, [8, 6])
-        let graphics = try getGraphics(in: game, for: surface)
+        let surface = try game.surface(8, 6)
+        let graphics = try game.graphics(for: surface)
 
-        try game.midp("Graphics", "setClip", "(IIII)V", graphics, [1, 0, 2, 2])
-        try game.midp("Graphics", "setColor", "(I)V", graphics, [0xFF0000])
-        try game.midp("Graphics", "fillRect", "(IIII)V", graphics, [0, 0, 8, 6])
-        try game.midp("Graphics", "setClip", "(IIII)V", graphics, [4, 2, 2, 2])
-        try game.midp("Graphics", "setColor", "(I)V", graphics, [0x00FF00])
-        try game.midp("Graphics", "fillRect", "(IIII)V", graphics, [0, 0, 8, 6])
+        try game.setClip(graphics, x: 1, y: 0, width: 2, height: 2)
+        try game.setColor(graphics, rgb: 0xFF0000)
+        try game.fillRect(graphics, x: 0, y: 0, width: 8, height: 6)
+        try game.setClip(graphics, x: 4, y: 2, width: 2, height: 2)
+        try game.setColor(graphics, red: 0, green: 255, blue: 0)
+        try game.fillRect(graphics, x: 0, y: 0, width: 8, height: 6)
 
-        try game.draw(graphics, "setStrokeStyle", [1])
-        let reset = try getGraphics(in: game, for: surface)
-        try game.draw(reset, "fillRect", [7, 0, 1, 1])
-        try game.draw(reset, "drawLine", [0, 5, 7, 5])
+        try game.setStrokeStyle(graphics, style: 1)
+        let reset = try game.graphics(for: surface)
+        try game.fillRect(reset, x: 7, y: 0, width: 1, height: 1)
+        try game.drawLine(reset, fromX: 0, y: 5, toX: 7, y: 5)
         let bottomRow = (0..<8).map { (x: $0, y: 5, color: Color.black) }
         try expectPixels(in: snapshot(in: game, of: surface), [
             (0, 0, .white), (1, 0, .red), (2, 1, .red), (3, 1, .white),
@@ -46,32 +46,28 @@ enum GraphicsChecks {
     private static func checkSpritePlacement(in game: Game) throws {
         // Distinct rows detect a flipped blit. An odd width checks how centering rounds.
         let sprite = try game.surface(3, 2)
-        try game.draw(sprite, "setColor", [0xFF0000])
-        try game.draw(sprite, "fillRect", [0, 0, 3, 1])
-        try game.draw(sprite, "setColor", [0x0000FF])
-        try game.draw(sprite, "fillRect", [0, 1, 3, 1])
+        try game.setColor(sprite, rgb: 0xFF0000)
+        try game.fillRect(sprite, x: 0, y: 0, width: 3, height: 1)
+        try game.setColor(sprite, rgb: 0x0000FF)
+        try game.fillRect(sprite, x: 0, y: 1, width: 3, height: 1)
         let immutableSprite = game.make("Image")
         try game.object(immutableSprite).image = snapshot(in: game, of: sprite)
 
         let target = try game.surface(7, 6)
         let rightBottom = 8 | 32
         let center = 1 | 2
-        try game.draw(target, "setClip", [3, 2, 3, 2])
-        try game.draw(target, "drawImage", [sprite, 5, 4, rightBottom])
-        try game.draw(target, "setClip", [0, 0, 7, 6])
-        try game.draw(target, "drawImage", [immutableSprite, 3, 1, center])
-        try game.draw(target, "setColor", [0x00FF00])
-        try game.draw(target, "fillRect", [0, 4, 1, 1])
+        try game.setClip(target, x: 3, y: 2, width: 3, height: 2)
+        try game.drawImage(target, image: sprite, x: 5, y: 4, anchor: rightBottom)
+        try game.setClip(target, x: 0, y: 0, width: 7, height: 6)
+        try game.drawImage(target, image: immutableSprite, x: 3, y: 1, anchor: center)
+        try game.setColor(target, rgb: 0x00FF00)
+        try game.fillRect(target, x: 0, y: 4, width: 1, height: 1)
 
         try expectPixels(in: snapshot(in: game, of: target), [
             (2, 2, .white), (3, 2, .red), (4, 3, .blue), (5, 2, .white), (3, 4, .white),
             (1, 0, .white), (2, 0, .red), (4, 1, .blue), (5, 1, .white),
             (0, 4, .green),
         ], "Sprite anchors, clipping, and drawing transform")
-    }
-
-    private static func getGraphics(in game: Game, for surface: Int) throws -> Int {
-        try game.midp("Image", "getGraphics", "()Ljavax/microedition/lcdui/Graphics;", surface, [])
     }
 
     private static func snapshot(in game: Game, of surface: Int) throws -> CGImage {

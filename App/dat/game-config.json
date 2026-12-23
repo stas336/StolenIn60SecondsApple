@@ -1,0 +1,12 @@
+{
+  "usesSystemFont": false,
+  "adjustLineBreaksAtSpaces": true,
+  "usesHardwareSoftKeys": false,
+  "leftSoftKey": -6,
+  "rightSoftKey": -7,
+  "alternateLeftSoftKey": 0,
+  "alternateRightSoftKey": 0,
+  "showsWebsiteMenuItems": true,
+  "showsScoreDownloadItem": true,
+  "usesExpandedTouchRegions": true
+}

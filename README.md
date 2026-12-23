@@ -37,16 +37,30 @@ For a physical iPhone or iPad, select your development team under
 * [Main.swift](App/Main.swift) handles UIKit scenes, touch and keyboard input,
   edge-to-edge scaling, splash screens, pause/resume and the 60 ms frame timer.
 * [Runtime.swift](App/Runtime.swift) owns the game state, object storage,
-  frame updates and MIDI playback. [MIDP.swift](App/MIDP.swift) implements
-  the phone APIs the game uses, including binary streams and local saves.
-  The bundle identifier, record keys and save format match the previous port.
+  frame updates and MIDI playback.
+* [GameServices.swift](App/GameServices.swift) provides binary save encoding,
+  collection operations and local save records.
 * [Graphics.swift](App/Graphics.swift) renders the original sprites, text,
   clipping regions and offscreen buffers with Core Graphics.
-* [Game.swift](App/Game.swift) contains the Swift translation of the original
-  game logic. Obfuscated names remain where their meanings are unknown.
+* [Game.swift](App/Game.swift) ties together the scene lifecycle and frame updates.
+  [Gameplay](App/Gameplay) groups the office, menus, missions, rendering,
+  and saves by feature. [MissionState.swift](App/Gameplay/MissionState.swift)
+  holds the live map, crew selection and route state.
+* [GameSaves.swift](App/Gameplay/GameSaves.swift) reads and writes campaign
+  progress, mission plans and high scores in the existing save formats.
 
 Network requests and external links are disabled. The original MIDI files
 play through the bundled SoundFont, so instruments differ from an old phone.
+
+## Game content
+
+[missions.json](App/dat/missions.json) contains the map tiles, objects, links,
+and getaway positions for all 26 missions. Mission IDs match the saved campaign IDs.
+
+[localization.en.json](App/dat/localization.en.json) contains the English text
+and bitmap font alphabet. Text IDs are referenced by the game. Use `\n` for
+line breaks. [game-config.json](App/dat/game-config.json) contains display, menu,
+and key settings.
 
 ## Command-line build
 
@@ -118,10 +132,12 @@ test save data and starts in [GameplayCheck.swift](Tests/GameplayCheck.swift).
 
 - Startup, keyboard menu navigation, Training recruitment and equipment,
   pause and resume, and the two-step Exit action.
-- Editing a Training route and sending Antonio along it in the live mission. [MissionChecks.swift](Tests/MissionChecks.swift)
-- Campaign serialization, Continue with a save from the initial commit, and
-  record-store behavior across a fresh game instance. [SaveChecks.swift](Tests/SaveChecks.swift)
-- MIDP streams, signed numeric conversions, array copying, and heap collection. [MIDPChecks.swift](Tests/MIDPChecks.swift)
+- Editing and saving a Training route, continuing it in a fresh game, and
+  playing it back in a live mission. The checks also verify links on the first
+  campaign map. [MissionChecks.swift](Tests/MissionChecks.swift)
+- Campaign serialization, Continue with a save from the initial commit,
+  incomplete save recovery, settings, high scores, and record persistence. [SaveChecks.swift](Tests/SaveChecks.swift)
+- Binary save encoding, signed numeric conversions, array copying, and heap collection. [GameServiceChecks.swift](Tests/GameServiceChecks.swift)
 - Core Graphics clipping, graphics-state reset, and sprite placement. [GraphicsChecks.swift](Tests/GraphicsChecks.swift)
 - Parsing all seven bundled MIDI tracks and checking the SoundFont header. [AudioChecks.swift](Tests/AudioChecks.swift)
 

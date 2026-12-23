@@ -17,9 +17,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
     }
 
-    func sceneDidBecomeActive(_ scene: UIScene) { controller.setPlaying(true) }
-    func sceneWillResignActive(_ scene: UIScene) { controller.setPlaying(false) }
-    func sceneDidDisconnect(_ scene: UIScene) { controller.setPlaying(false) }
+    func sceneDidBecomeActive(_ scene: UIScene) { controller.setSceneActive(true) }
+    func sceneWillResignActive(_ scene: UIScene) { controller.setSceneActive(false) }
+    func sceneDidDisconnect(_ scene: UIScene) { controller.setSceneActive(false) }
 }
 
 final class GameController: UIViewController {
@@ -42,8 +42,7 @@ final class GameController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        // The root view covers the entire window, including the safe-area
-        // margins. Scale the complete canvas, not just its central crop.
+        // Scale the complete canvas to the root view, including the safe-area margins.
         view.layer.contentsGravity = .resize
         view.layer.magnificationFilter = .nearest
         view.layer.minificationFilter = .nearest
@@ -60,14 +59,14 @@ final class GameController: UIViewController {
         splashTicks = 0
         do {
             try game.boot()
-            render()
+            renderFrame()
         } catch { interrupt(error) }
     }
 
     private func restart() {
         game = Game(resources: game.resources, storage: game.storage)
         boot()
-        if view.window?.windowScene?.activationState == .foregroundActive { setPlaying(true) }
+        if view.window?.windowScene?.activationState == .foregroundActive { setSceneActive(true) }
     }
 
     private func exitGame() throws {
@@ -112,7 +111,7 @@ final class GameController: UIViewController {
         }
     }
 
-    func setPlaying(_ active: Bool) {
+    func setSceneActive(_ active: Bool) {
         loadViewIfNeeded()
         guard status == .ready, active != (timer != nil) else { return }
         do {
@@ -124,7 +123,7 @@ final class GameController: UIViewController {
                         timer.invalidate()
                         return
                     }
-                    MainActor.assumeIsolated { self.render() }
+                    MainActor.assumeIsolated { self.renderFrame() }
                 }
                 self.timer = timer
                 RunLoop.main.add(timer, forMode: .common)
@@ -145,7 +144,7 @@ final class GameController: UIViewController {
         splashTicks = 0
     }
 
-    private func render() {
+    private func renderFrame() {
         guard status == .ready else { return }
         do {
             if game.shouldExit {
@@ -164,7 +163,7 @@ final class GameController: UIViewController {
 
     private var acceptsInput: Bool { timer != nil && game.isRunning }
 
-    private func handle(_ touches: Set<UITouch>, down: Bool) {
+    private func handleTouch(_ touches: Set<UITouch>, down: Bool) {
         guard acceptsInput, let touch = touches.first, !view.bounds.isEmpty else { return }
         if !game.splashFrames.isEmpty {
             if down { advanceSplash() }
@@ -181,48 +180,53 @@ final class GameController: UIViewController {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, down: true)
+        handleTouch(touches, down: true)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, down: false)
+        handleTouch(touches, down: false)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, down: false)
+        handleTouch(touches, down: false)
     }
 
-    private func handle(_ presses: Set<UIPress>, down: Bool) -> Bool {
-        guard acceptsInput, let key = presses.first?.key else { return false }
-        let code: Int
-        switch key.keyCode {
-        case .keyboardUpArrow: code = 50
-        case .keyboardDownArrow: code = 56
-        case .keyboardLeftArrow: code = 52
-        case .keyboardRightArrow: code = 54
-        case .keyboardReturnOrEnter, .keyboardSpacebar: code = 53
-        case .keyboardEscape: code = 22
-        case .keyboardTab: code = 21
-        default:
-            guard key.characters.count == 1, let character = key.characters.first,
-                  "0123456789*#".contains(character), let ascii = character.asciiValue else { return false }
-            code = Int(ascii)
-        }
+    private func handleKeyPress(_ presses: Set<UIPress>, down: Bool) -> Bool {
+        guard acceptsInput, let key = presses.first?.key, let code = gameKeyCode(for: key) else { return false }
         do {
             try game.key(code, pressed: down)
         } catch { interrupt(error) }
         return true
     }
 
+    private func gameKeyCode(for key: UIKey) -> Int? {
+        switch key.keyCode {
+        case .keyboardUpArrow: 50
+        case .keyboardDownArrow: 56
+        case .keyboardLeftArrow: 52
+        case .keyboardRightArrow: 54
+        case .keyboardReturnOrEnter, .keyboardSpacebar: 53
+        case .keyboardEscape: 22
+        case .keyboardTab: 21
+        default:
+            if key.characters.count == 1, let character = key.characters.first,
+               "0123456789*#".contains(character), let ascii = character.asciiValue {
+                Int(ascii)
+            } else {
+                nil
+            }
+        }
+    }
+
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if !handle(presses, down: true) { super.pressesBegan(presses, with: event) }
+        if !handleKeyPress(presses, down: true) { super.pressesBegan(presses, with: event) }
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if !handle(presses, down: false) { super.pressesEnded(presses, with: event) }
+        if !handleKeyPress(presses, down: false) { super.pressesEnded(presses, with: event) }
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        if !handle(presses, down: false) { super.pressesCancelled(presses, with: event) }
+        if !handleKeyPress(presses, down: false) { super.pressesCancelled(presses, with: event) }
     }
 }

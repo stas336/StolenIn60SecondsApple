@@ -142,7 +142,7 @@ run_tests() (
     make_work_dir "$tests_dir"
     xcrun swiftc -swift-version 6 -parse-as-library \
         -module-cache-path "$tests_dir/ModuleCache" \
-        App/Runtime.swift App/Graphics.swift App/MIDP.swift App/Game.swift \
+        App/Runtime.swift App/Graphics.swift App/GameServices.swift App/Game.swift App/Gameplay/*.swift \
         Tests/*.swift -o "$work_dir/replay"
     "$work_dir/replay" "$@"
 )

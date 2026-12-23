@@ -9,14 +9,11 @@ struct GameplayCheck {
     }
 
     // These are fields in the translated game state.
-    private static let crewSlot = 58
     private static let sceneSlot = 97
     private static let difficultySlot = 108
     private static let missionSlot = 145
     private static let balanceSlot = 149
     private static let menuSelectionSlot = 206
-    private static let crewMemberIDField = 254
-    private static let crewEquipmentField = 268
     private static let antonioID = 4
     private static let crowbarID = 104
 
@@ -40,7 +37,7 @@ struct GameplayCheck {
         let checks: [(String, @MainActor () throws -> Void)] = [
             ("Audio assets", { try AudioChecks.run(resources: resources, decodeMIDI: decodeMIDI) }),
             ("Core Graphics", { try GraphicsChecks.run(resources: resources) }),
-            ("MIDP runtime", { try MIDPChecks.run(resources: resources) }),
+            ("Game services", { try GameServiceChecks.run(resources: resources) }),
             ("Training replay", { try checkTraining(resources) }),
             ("Campaign save", { try checkSave(resources) }),
             ("Save compatibility", { try SaveChecks.run(resources: resources) }),
@@ -122,13 +119,13 @@ struct GameplayCheck {
     }
 
     private static func expectTrainingCrew(_ game: Game, hasCrowbar: Bool) throws {
-        let crew = try game.object(game.globals[crewSlot]).data
+        let crew = try game.object(game.mission.crew.members).data
         guard crew.count == 1 else {
             throw Failure(description: "Expected exactly one hired crew member, found \(crew.count)")
         }
         let member = try game.object(crew[0])
-        try expect(member.fields[crewMemberIDField] == antonioID, "Expected Antonio in the Training crew")
-        guard let inventory = member.fields[crewEquipmentField] else {
+        try expect(member[crew: .id] == antonioID, "Expected Antonio in the Training crew")
+        guard let inventory = member[crew: .equipment] else {
             throw Failure(description: "Expected Antonio to have an equipment inventory")
         }
         let tools = try game.object(inventory).data
@@ -144,11 +141,12 @@ struct GameplayCheck {
             try replay(game, through: 100, taps: [25: (40, 610), 45: (240, 165), 65: (240, 273), 85: (40, 610)])
             try expect(game.globals[difficultySlot] == 0 && game.globals[missionSlot] == 7,
                        "Expected the first campaign mission before saving")
+            try MissionChecks.checkLinkedCampaignObjects(game)
 
             // This balance exercises all four bytes of the legacy big-endian field.
             let balance = 0x01_23_AB_CD
             game.globals[balanceSlot] = balance
-            try game.saveProgress()
+            game.saveProgress()
             let records = storage.dictionary(forKey: "rms.save1")
             try expect(records?["1"] as? Data == Data([0, 7, 0x01, 0x23, 0xAB, 0xCD, 0]),
                        "The campaign save payload changed from the initial commit's format")
@@ -162,7 +160,7 @@ struct GameplayCheck {
             try restored.boot()
             try replay(restored, through: 20)
             restored.globals[balanceSlot] = 0
-            try restored.loadProgress()
+            restored.loadProgress()
             try expect(restored.globals[balanceSlot] == balance && restored.globals[missionSlot] == 7,
                        "A fresh game failed to load the saved balance and mission")
         }
@@ -220,7 +218,7 @@ struct GameplayCheck {
         guard try condition() else { throw Failure(description: message) }
     }
 
-    static func expectFault(_ fault: Fault, _ message: String, _ operation: () throws -> Int) throws {
+    static func expectFault<Result>(_ fault: Fault, _ message: String, _ operation: () throws -> Result) throws {
         do {
             _ = try operation()
         } catch {

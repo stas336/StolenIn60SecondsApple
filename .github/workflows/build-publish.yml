@@ -8,9 +8,6 @@ on:
         type: boolean
       version:
         type: string
-      run_tests:
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -48,7 +45,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Run regression tests
-        if: inputs.run_tests
         run: ./build.sh test
       - name: Build and verify release packages
         run: ./build.sh packages "$RUNNER_TEMP/release-builds"

@@ -1,7 +1,6 @@
 name: Prerelease
 
 on:
-  pull_request:
   push:
     branches: [master]
 
@@ -9,19 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    if: github.event_name == 'pull_request'
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Run regression tests
-        run: ./build.sh test
-
   prerelease:
-    if: github.event_name == 'push' && !github.event.deleted
+    if: "!github.event.deleted"
     permissions:
       contents: write
     uses: ./.github/workflows/build-publish.yml

@@ -27,10 +27,7 @@ final class GameController: UIViewController {
         case ready, interrupted, closed
     }
 
-    private var game = Game(
-        resources: (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("dat"),
-        storage: .standard
-    )
+    private var game = Game(storage: .standard)
     private var timer: Timer?
     private var status = Status.ready
     private var splashTicks = 0

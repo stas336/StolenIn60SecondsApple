@@ -3,6 +3,15 @@ import CoreGraphics
 import CoreText
 import ImageIO
 
+extension GameResources {
+    func image(_ sprite: Sprite) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(imageURL(sprite) as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { throw Fault.resource }
+        return image
+    }
+}
+
 extension Game {
     private static let textFont = CTFontCreateWithName("Menlo" as CFString, 13, nil)
 
@@ -43,10 +52,8 @@ extension Game {
         context.setLineDash(phase: 0, lengths: [])
     }
 
-    func png(named name: String) throws -> Int {
-        guard let source = try CGImageSourceCreateWithData(resource(named: name) as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw Fault.resource }
+    func loadSprite(_ asset: GameResources.Sprite) throws -> Int {
+        let image = try resources.image(asset)
         let sprite = make("Image")
         try object(sprite).image = image
         return sprite

@@ -366,8 +366,7 @@ extension Game {
 
     func loadMissionMap(_ missionID: Int) throws {
         let layout = try missionLayout(for: missionID)
-        guard let width = layout.tiles.first?.count, width > 0,
-              layout.tiles.allSatisfy({ $0.count == width }) else { throw Fault.format }
+        let columns = layout.tiles.columns
         let rules = try object(element(globals[43], missionID - 1)).data
         let mapObjects = mission.map.objects
         let objectLinks = mission.map.links
@@ -376,12 +375,9 @@ extension Game {
         try clearCollection(mission.map.changedObjects)
         try clearCollection(objectLinks)
 
-        mission.map.width = width
-        mission.map.height = layout.tiles.count
-        // The resource is organized by row. The game indexes the map by column.
-        mission.map.columns = values((0..<width).map { column in
-            values(layout.tiles.map { $0[column] }, "[B")
-        })
+        mission.map.width = columns.count
+        mission.map.height = columns[0].count
+        mission.map.columns = values(columns.map { values($0, "[B") })
 
         for entry in layout.objects {
             let handle = make("a")

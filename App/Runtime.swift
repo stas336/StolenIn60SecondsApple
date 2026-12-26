@@ -23,10 +23,10 @@ final class GameObject {
     var fields: [Int: Int] = [:]
     var text = ""
     var number = 0
-    var link = 0
     var cursor = 0
     var routeStep = RouteStep()
     var marked = false
+    var track: GameResources.Track?
     var player: AVMIDIPlayer?
     var playback = 0
     var context: CGContext?
@@ -57,7 +57,7 @@ final class Game {
     static let splashMilliseconds = 2_000
     private static let objectHandleBase = 1 << 48
 
-    let resources: URL
+    let resources: GameResources
     let storage: UserDefaults
     var globals = [Int](repeating: 0, count: Game.fieldCount)
     var mission = MissionState()
@@ -72,9 +72,13 @@ final class Game {
     var isRunning: Bool { running != 0 }
     var shouldExit: Bool { quitting != 0 && !isRunning }
 
-    init(resources: URL, storage: UserDefaults) {
+    init(resources: GameResources = .bundled, storage: UserDefaults) {
         self.resources = resources
         self.storage = storage
+    }
+
+    convenience init(resources: URL, storage: UserDefaults) {
+        self.init(resources: GameResources(directory: resources), storage: storage)
     }
 
     func boot() throws {
@@ -129,7 +133,6 @@ final class Game {
         while let ref = roots.popLast() {
             guard ref >= Self.objectHandleBase, let value = heap[ref], !value.marked else { continue }
             value.marked = true
-            roots.append(value.link)
             roots.append(contentsOf: value.fields.values)
             roots.append(contentsOf: value.keys)
             if value.type != "[B" { roots.append(contentsOf: value.data) }
@@ -203,38 +206,16 @@ final class Game {
         }
     }
 
-    func bytes(_ data: Data) -> Int { values(data.map { Int(Int8(bitPattern: $0)) }, "[B") }
-
     func binary(_ ref: Int) throws -> Data {
         Data(try object(ref).data.map { UInt8(truncatingIfNeeded: $0) })
     }
 
-    func resource(named name: String) throws -> Data {
-        let filename = (name as NSString).lastPathComponent
-        return try Data(contentsOf: resources.appendingPathComponent(filename))
-    }
-
-    func decodeResource<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
-        try JSONDecoder().decode(type, from: resource(named: name))
-    }
-
     func missionLayout(for id: Int) throws -> MissionLayout {
         if missionLayouts == nil {
-            missionLayouts = try decodeResource("missions.json", as: [Int: MissionLayout].self)
+            missionLayouts = try resources.missions()
         }
         guard let layout = missionLayouts?[id] else { throw Fault.resource }
         return layout
-    }
-
-    func midiPlayer(_ data: Data) throws -> AVMIDIPlayer {
-        try AVMIDIPlayer(data: data, soundBankURL: resources.appendingPathComponent("Pocket.sf2"))
-    }
-
-    func makeTrack(from stream: Int) throws -> Int {
-        _ = try object(stream)
-        let track = make("Player")
-        try object(track).link = stream
-        return track
     }
 
     func setLoopCount(_ track: Int, count: Int) throws {
@@ -243,8 +224,8 @@ final class Game {
 
     func startTrack(_ track: Int) throws {
         let value = try object(track)
-        if value.player == nil {
-            value.player = try? midiPlayer(binary(value.link))
+        if value.player == nil, let source = value.track {
+            value.player = try? resources.midiPlayer(source)
         }
         value.playback += 1
         playTrack(track, generation: value.playback, count: value.number)

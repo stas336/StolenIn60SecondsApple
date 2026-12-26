@@ -1,4 +1,11 @@
+import AVFoundation
 import Foundation
+
+extension GameResources {
+    func midiPlayer(_ track: Track) throws -> AVMIDIPlayer {
+        try AVMIDIPlayer(contentsOf: midiURL(track), soundBankURL: soundBankURL)
+    }
+}
 
 extension Game {
     private enum SoundBankField: Int {
@@ -8,20 +15,20 @@ extension Game {
         case selectedTrackIndex = 87
     }
 
-    func initializeSoundBank(_ bank: Int, _ names: Int) throws {
+    func loadGameSounds() throws {
+        let bank = make("c")
         let soundBank = try object(bank)
         soundBank.fields[SoundBankField.loopCount.rawValue] = 1
-        soundBank.fields[SoundBankField.tracks.rawValue] = values(try object(names).data.map(loadSound))
-    }
-
-    private func loadSound(_ name: Int) -> Int {
-        guard let basename = try? text(name) else { return 0 }
-        for suffix in [".mid", ".amr", ".wav", ".mmf"] {
-            if let data = try? resource(named: basename + suffix) {
-                return (try? makeTrack(from: bytes(data))) ?? 0
-            }
+        var tracks = try GameResources.Track.allCases.map { track -> Int in
+            guard FileManager.default.fileExists(atPath: resources.midiURL(track).path) else { return 0 }
+            let handle = make("Player")
+            try object(handle).track = track
+            return handle
         }
-        return 0
+        // The original eighth slot (prison) has no track in this edition.
+        tracks.append(0)
+        soundBank.fields[SoundBankField.tracks.rawValue] = values(tracks)
+        globals[107] = bank
     }
 
     func playSound(_ bank: Int, _ trackIndex: Int, _ loopCount: Int) throws {

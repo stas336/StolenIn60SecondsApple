@@ -1543,57 +1543,20 @@ extension Game {
         }
     }
 
-    func loadSpriteSheet(_ a0: Int) throws {
-        let l0 = a0
-        var s0 = 0
-        var s1 = 0
-        var s2 = 0
-        var s3 = 0
-        var pc = 0
-        while true {
-            do {
-            switch pc {
-            case 0:
-                pc = 3; continue
-            case 3:
-                s0 = globals[243]
-                if s0 != 0 { pc = 17; continue }
-                s0 = 7
-                s0 = try array(s0, "array")
-                globals[243] = s0
-                pc = 17; continue
-            case 17:
-                s0 = globals[243]
-                s1 = l0
-                s2 = globals[237]
-                s3 = l0
-                s2 = try element(s2, s3)
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                pc = 30; continue
-            case 30:
-                pc = 34; continue
-            case 33:
-                pc = 34; continue
-            case 34:
-                return
-            default: throw Fault.game
-            }
-            } catch {
-                s0 = 0
-                if pc >= 3 && pc < 30 { pc = 33; continue }
-                throw error
-            }
+    func loadSpriteSheet(_ index: Int) throws {
+        let sheets = GameResources.Sprite.sheets
+        guard sheets.indices.contains(index) else { throw Fault.bounds }
+        if globals[243] == 0 {
+            globals[243] = try array(sheets.count)
+        }
+        if let handle = try? loadSprite(sheets[index]) {
+            try store(globals[243], index, handle)
         }
     }
 
-    func loadSprite(_ name: Int) throws -> Int {
-        try png(named: text(name) + ".png")
-    }
-
     func loadLocalization() throws {
-        let localization = try decodeResource("localization.en.json", as: GameLocalization.self)
-        let configuration = try decodeResource("game-config.json", as: GameConfiguration.self)
+        let localization = try resources.localization()
+        let configuration = try resources.configuration()
         let glyphIndices = Dictionary(localization.glyphAlphabet.utf16.enumerated().map { ($1, $0) },
                                       uniquingKeysWith: { first, _ in first })
         guard let lineBreak = glyphIndices[95], let hyphen = glyphIndices[45],

@@ -16,7 +16,6 @@ extension Game {
         var s4 = 0
         var pc = 0
         while true {
-            do {
             switch pc {
             case 0:
                 s0 = 0
@@ -133,148 +132,7 @@ extension Game {
                 s0 = l1
                 s0 = try array(s0, "array")
                 globals[301] = s0
-                pc = 207; continue
-            case 207:
-                s0 = 0
-                l3 = s0
-                pc = 209; continue
-            case 209:
-                s0 = l3
-                s1 = l1
-                if s0 >= s1 { pc = 292; continue }
-                s0 = make("StringBuffer")
-                s1 = s0
-                s1 = string("")
-                s0 = try appendText(s0, from: s1)
-                s1 = globals[304]
-                s2 = l3
-                s1 = try element(s1, s2)
-                s2 = 48
-                s1 = narrow32(s1 &- s2)
-                s0 = try appendText(s0, number: s1)
-                s0 = try string(object(s0).text)
-                l4 = s0
-                s0 = globals[304]
-                s1 = l3
-                s0 = try element(s0, s1)
-                s1 = 35
-                if s0 != s1 { pc = 261; continue }
-                s0 = string("p")
-                l4 = s0
-                pc = 276; continue
-            case 261:
-                s0 = globals[304]
-                s1 = l3
-                s0 = try element(s0, s1)
-                s1 = 42
-                if s0 != s1 { pc = 276; continue }
-                s0 = string("s")
-                l4 = s0
-                pc = 276; continue
-            case 276:
-                s0 = globals[286]
-                s1 = l3
-                s2 = l4
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                l3 = narrow32(l3 &+ (1))
-                pc = 209; continue
-            case 292:
-                s0 = globals[286]
-                s1 = l1
-                s2 = string("2")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = globals[286]
-                s1 = l1
-                s2 = 1
-                s1 = narrow32(s1 &+ s2)
-                s2 = string("6")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = globals[286]
-                s1 = l1
-                s2 = 2
-                s1 = narrow32(s1 &+ s2)
-                s2 = string("8")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = globals[286]
-                s1 = l1
-                s2 = 3
-                s1 = narrow32(s1 &+ s2)
-                s2 = string("4")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = globals[286]
-                s1 = l1
-                s2 = 4
-                s1 = narrow32(s1 &+ s2)
-                s2 = string("b")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = globals[287]
-                s1 = 0
-                s2 = string("7a")
-                s2 = try loadSprite(s2)
-                try store(s0, s1, s2)
-                s0 = string("halo")
-                s0 = try loadSprite(s0)
-                globals[302] = s0
-                s0 = globals[288]
-                s1 = 0
-                s2 = globals[286]
-                s3 = 0
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 1
-                s2 = globals[286]
-                s3 = 1
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 2
-                s2 = globals[286]
-                s3 = l1
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 3
-                s2 = globals[286]
-                s3 = l1
-                s4 = 3
-                s3 = narrow32(s3 &+ s4)
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 4
-                s2 = globals[286]
-                s3 = l1
-                s4 = 1
-                s3 = narrow32(s3 &+ s4)
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 5
-                s2 = globals[286]
-                s3 = l1
-                s4 = 2
-                s3 = narrow32(s3 &+ s4)
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                s0 = globals[288]
-                s1 = 6
-                s2 = globals[286]
-                s3 = l1
-                s4 = 4
-                s3 = narrow32(s3 &+ s4)
-                s2 = try element(s2, s3)
-                try store(s0, s1, s2)
-                pc = 454; continue
-            case 454:
-                pc = 458; continue
-            case 457:
+                try? loadControlSprites()
                 pc = 458; continue
             case 458:
                 s0 = globals[286]
@@ -477,77 +335,33 @@ extension Game {
                 return
             default: throw Fault.game
             }
-            } catch {
-                s0 = 0
-                if pc >= 207 && pc < 454 { pc = 457; continue }
-                throw error
-            }
         }
     }
 
-    func loadGameSounds() throws {
-        var s0 = 0
-        var s1 = 0
-        var s2 = 0
-        var s3 = 0
-        var s4 = 0
-        var s5 = 0
-        s0 = make("c")
-        s1 = s0
-        s2 = 8
-        s2 = try array(s2, "array")
-        s3 = s2
-        s4 = 0
-        s5 = string("/dat/menu")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 1
-        s5 = string("/dat/plan")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 2
-        s5 = string("/dat/rob")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 3
-        s5 = string("/dat/tik")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 4
-        s5 = string("/dat/fail")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 5
-        s5 = string("/dat/succ")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 6
-        s5 = string("/dat/alarm")
-        try store(s3, s4, s5)
-        s3 = s2
-        s4 = 7
-        s5 = string("/dat/prison")
-        try store(s3, s4, s5)
-        try initializeSoundBank(s1, s2)
-        globals[107] = s0
-        s0 = 4
-        s0 = try array(s0, "array")
-        s1 = s0
-        s2 = 0
-        s3 = 0
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 1
-        s3 = 4
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 2
-        s3 = 5
-        try store(s1, s2, s3)
-        s1 = 3
-        s2 = 3
-        try store(s0, s1, s2)
-        return
+    private func loadControlSprites() throws {
+        let keys: [Int: GameResources.Sprite] = [
+            48: .zero, 49: .one, 50: .two, 51: .three, 52: .four,
+            53: .five, 54: .six, 55: .seven, 56: .eight, 57: .nine,
+            35: .hash, 42: .star,
+        ]
+        let buttons = try object(globals[304]).data
+        let extra: [GameResources.Sprite] = [.two, .six, .eight, .four, .back]
+        for (index, key) in buttons.enumerated() {
+            guard let sprite = keys[key] else { throw Fault.format }
+            try store(globals[286], index, loadSprite(sprite))
+        }
+        for (index, sprite) in extra.enumerated() {
+            try store(globals[286], buttons.count + index, loadSprite(sprite))
+        }
+        try store(globals[287], 0, loadSprite(.alternateSeven))
+        globals[302] = try loadSprite(.halo)
+
+        // Planning shares the first two buttons and the five extra controls.
+        let offset = buttons.count
+        let indices = [0, 1, offset, offset + 3, offset + 1, offset + 2, offset + 4]
+        for (index, source) in indices.enumerated() {
+            try store(globals[288], index, element(globals[286], source))
+        }
     }
 
     func waitForSplash(_ milliseconds: Int) throws {
@@ -673,8 +487,6 @@ extension Game {
         var s1 = 0
         var s2 = 0
         var s3 = 0
-        var s4 = 0
-        var s5 = 0
         var pc = 0
         while true {
             do {
@@ -701,34 +513,8 @@ extension Game {
                 s0 = narrow32(s0 &+ s1)
                 s0 = narrow8(s0)
                 globals[165] = s0
-                s0 = l0
-                s1 = string("prov")
-                s2 = 0
-                s3 = 16777215
-                s4 = 2000
-                s5 = 1
-                try showSplash(s0, s1, s2, s3, s4, s5)
-                s0 = l0
-                s1 = string("prov2")
-                s2 = 0
-                s3 = 16777215
-                s4 = 2000
-                s5 = 1
-                try showSplash(s0, s1, s2, s3, s4, s5)
-                s0 = l0
-                s1 = string("logo1")
-                s2 = 0
-                s3 = 16777215
-                s4 = 2000
-                s5 = 1
-                try showSplash(s0, s1, s2, s3, s4, s5)
-                s0 = l0
-                s1 = string("logo2")
-                s2 = string("title")
-                s3 = 16777215
-                s4 = 2000
-                s5 = 1
-                try showSplash(s0, s1, s2, s3, s4, s5)
+                try showSplash(l0, logo: .logo1)
+                try showSplash(l0, logo: .logo2, title: .title)
                 s0 = 6
                 globals[165] = s0
                 s0 = 1
@@ -1085,78 +871,21 @@ extension Game {
         }
     }
 
-    func showSplash(_ a0: Int, _ a1: Int, _ a2: Int, _ a3: Int, _ a4: Int, _ a5: Int) throws {
-        let l0 = a0
-        let l1 = a1
-        let l2 = a2
-        let l3 = a3
-        let l4 = a4
-        let l5 = a5
-        var s0 = 0
-        var s1 = 0
-        var pc = 0
-        while true {
-            do {
-            switch pc {
-            case 0:
-                s0 = l1
-                if s0 == 0 { pc = 12; continue }
-                s0 = l0
-                s1 = l1
-                s1 = try loadSprite(s1)
-                try object(s0).fields[178] = s1
-                pc = 12; continue
-            case 12:
-                pc = 16; continue
-            case 15:
-                pc = 16; continue
-            case 16:
-                s0 = l2
-                if s0 == 0 { pc = 28; continue }
-                s0 = l0
-                s1 = l2
-                s1 = try loadSprite(s1)
-                try object(s0).fields[179] = s1
-                pc = 28; continue
-            case 28:
-                pc = 32; continue
-            case 31:
-                pc = 32; continue
-            case 32:
-                s0 = l0
-                s0 = try object(s0).fields[178] ?? 0
-                if s0 != 0 { pc = 47; continue }
-                s0 = l0
-                s0 = try object(s0).fields[179] ?? 0
-                if s0 != 0 { pc = 47; continue }
-                return
-            case 47:
-                s0 = l0
-                s1 = l5
-                try object(s0).fields[181] = s1
-                s0 = l0
-                s1 = l3
-                try object(s0).fields[180] = s1
-                s0 = l0
-                try drawGame(s0)
-                s0 = l4
-                try waitForSplash(s0)
-                s0 = l0
-                s1 = 0
-                try object(s0).fields[178] = s1
-                s0 = l0
-                s1 = 0
-                try object(s0).fields[179] = s1
-                return
-            default: throw Fault.game
-            }
-            } catch {
-                s0 = 0
-                if pc >= 0 && pc < 12 { pc = 15; continue }
-                if pc >= 16 && pc < 28 { pc = 31; continue }
-                throw error
-            }
+    private func showSplash(_ canvas: Int, logo: GameResources.Sprite, title: GameResources.Sprite? = nil) throws {
+        let scene = try object(canvas)
+        let logoHandle = (try? loadSprite(logo)) ?? 0
+        let titleHandle = title.flatMap { try? loadSprite($0) } ?? 0
+        guard logoHandle != 0 || titleHandle != 0 else { return }
+        scene.fields[178] = logoHandle
+        scene.fields[179] = titleHandle
+        scene.fields[181] = 1
+        scene.fields[180] = 0xFFFFFF
+        defer {
+            scene.fields[178] = 0
+            scene.fields[179] = 0
         }
+        try drawGame(canvas)
+        try waitForSplash(Self.splashMilliseconds)
     }
 
     func initializeSceneState() throws {
@@ -1348,37 +1077,6 @@ extension Game {
         s0 = make("Random")
         s1 = s0
         globals[236] = s0
-        s0 = 7
-        s0 = try array(s0, "array")
-        s1 = s0
-        s2 = 0
-        s3 = string("abc")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 1
-        s3 = string("pic1")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 2
-        s3 = string("pic2")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 3
-        s3 = string("pic3")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 4
-        s3 = string("pic4")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 5
-        s3 = string("pic5")
-        try store(s1, s2, s3)
-        s1 = s0
-        s2 = 6
-        s3 = string("pic6")
-        try store(s1, s2, s3)
-        globals[237] = s0
         s0 = 24
         s0 = try array(s0, "array")
         s1 = s0

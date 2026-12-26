@@ -4,17 +4,21 @@ import Foundation
 @MainActor
 enum AudioChecks {
     static func run(resources: URL, decodeMIDI: Bool) throws {
-        let game = Game(resources: resources, storage: .standard)
-        let bank = try game.resource(named: "Pocket.sf2")
+        let assets = GameResources(directory: resources)
+        let bank = try Data(contentsOf: assets.soundBankURL)
         try GameplayCheck.expect(bank.starts(with: "RIFF".utf8) && bank.dropFirst(8).starts(with: "sfbk".utf8),
                                  "Pocket.sf2 must contain a SoundFont bank")
 
-        for track in ["alarm", "fail", "menu", "plan", "rob", "succ", "tik"] {
-            let filename = "\(track).mid"
-            let data = try game.resource(named: filename)
+        let tracks = GameResources.Track.allCases
+        try GameplayCheck.expect(tracks.map(\.rawValue) == ["menu", "plan", "rob", "tik", "fail", "succ", "alarm"],
+                                 "The game uses fixed sound indices")
+        for track in tracks {
+            let url = assets.midiURL(track)
+            let filename = url.lastPathComponent
+            let data = try Data(contentsOf: url)
             try checkSequence(data, filename: filename)
             if decodeMIDI {
-                let player = try game.midiPlayer(data)
+                let player = try assets.midiPlayer(track)
                 try GameplayCheck.expect(player.duration > 0, "Expected AVMIDIPlayer to load \(filename)")
             }
         }

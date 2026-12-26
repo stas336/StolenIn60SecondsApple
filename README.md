@@ -54,8 +54,16 @@ play through the bundled SoundFont, so instruments differ from an old phone.
 
 ## Game content
 
+[GameResources](App/GameServices.swift) provides typed access to the bundled
+`dat` folder. The app uses the main bundle and the headless tests supply a
+directory URL. ImageIO reads PNGs directly from their URLs. AVFoundation opens
+each MIDI track with the SoundFont on first playback. The game caches the
+player for subsequent plays.
+
 [missions.json](App/dat/missions.json) contains the map tiles, objects, links,
 and getaway positions for all 26 missions. Mission IDs match the saved campaign IDs.
+The game converts tile rows to columns once when it decodes the layouts. Each
+mission gets its own copy of the map for changes during play.
 
 [localization.en.json](App/dat/localization.en.json) contains the English text
 and bitmap font alphabet. Text IDs are referenced by the game. Use `\n` for

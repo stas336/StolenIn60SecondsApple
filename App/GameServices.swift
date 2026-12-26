@@ -1,6 +1,70 @@
 import Foundation
 
+struct GameResources {
+    let directory: URL
+
+    static var bundled: GameResources {
+        let bundle = Bundle.main
+        let root = bundle.resourceURL ?? bundle.bundleURL
+        return GameResources(directory: root.appendingPathComponent("dat", isDirectory: true))
+    }
+
+    enum Sprite: String, CaseIterable {
+        case abc, pic1, pic2, pic3, pic4, pic5, pic6
+        case logo1, logo2, title, halo
+        case zero = "0", one = "1", two = "2", three = "3", four = "4"
+        case five = "5", six = "6", seven = "7", eight = "8", nine = "9"
+        case hash = "p", star = "s", back = "b", alternateSeven = "7a"
+
+        static let sheets: [Sprite] = [.abc, .pic1, .pic2, .pic3, .pic4, .pic5, .pic6]
+    }
+
+    // The order matches the sound indices used by the game.
+    enum Track: String, CaseIterable {
+        case menu, plan, rob, tik, fail, succ, alarm
+    }
+
+    func imageURL(_ sprite: Sprite) -> URL {
+        directory.appendingPathComponent(sprite.rawValue + ".png")
+    }
+
+    func midiURL(_ track: Track) -> URL {
+        directory.appendingPathComponent(track.rawValue + ".mid")
+    }
+
+    var soundBankURL: URL { directory.appendingPathComponent("Pocket.sf2") }
+
+    func localization() throws -> GameLocalization {
+        try decode("localization.en.json")
+    }
+
+    func configuration() throws -> GameConfiguration {
+        try decode("game-config.json")
+    }
+
+    func missions() throws -> [Int: MissionLayout] {
+        try decode("missions.json")
+    }
+
+    private func decode<T: Decodable>(_ filename: String) throws -> T {
+        let data = try Data(contentsOf: directory.appendingPathComponent(filename))
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
 struct MissionLayout: Decodable {
+    struct TileGrid: Decodable {
+        let columns: [[Int]]
+
+        init(from decoder: Decoder) throws {
+            let rows = try decoder.singleValueContainer().decode([[Int]].self)
+            guard let width = rows.first?.count, width > 0,
+                  rows.allSatisfy({ $0.count == width }) else { throw Fault.format }
+            // The JSON is row-major. The game indexes tiles by column, then row.
+            columns = (0..<width).map { column in rows.map { $0[column] } }
+        }
+    }
+
     struct Coordinate: Decodable {
         let column: Int
         let row: Int
@@ -21,7 +85,7 @@ struct MissionLayout: Decodable {
         let tiles: [Coordinate]
     }
 
-    let tiles: [[Int]]
+    let tiles: TileGrid
     let objects: [MapObject]
     let objectLinks: [ObjectLink]
     let getaway: Coordinate

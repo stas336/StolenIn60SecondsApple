@@ -2,12 +2,16 @@ name: Tests
 
 on:
   pull_request:
+  push:
+    branches: [master]
 
 permissions:
   contents: read
 
 jobs:
   test:
+    name: Tests
+    if: github.event_name == 'pull_request' || !github.event.deleted
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -16,3 +20,13 @@ jobs:
           persist-credentials: false
       - name: Run regression tests
         run: ./build.sh test
+      - name: Build and verify release packages
+        if: github.event_name == 'push'
+        run: ./build.sh packages "$RUNNER_TEMP/release-builds"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: github.event_name == 'push'
+        with:
+          name: release-builds
+          path: ${{ runner.temp }}/release-builds/
+          if-no-files-found: error
+          overwrite: true

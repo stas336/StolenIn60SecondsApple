@@ -1,0 +1,68 @@
+name: Publish packages
+description: Publish verified packages for the tested commit
+inputs:
+  sha:
+    description: Tested commit SHA
+    required: true
+  tag:
+    description: Release tag
+    required: true
+  prerelease:
+    description: Whether to publish a prerelease
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Publish release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RELEASE_TAG: ${{ inputs.tag }}
+        PRERELEASE: ${{ inputs.prerelease }}
+        TARGET_SHA: ${{ inputs.sha }}
+      run: |
+        files=(
+          "$RUNNER_TEMP/release-builds"/Stolen-in-60-Seconds-iPad.ipa
+          "$RUNNER_TEMP/release-builds"/Stolen-in-60-Seconds-iPhone.ipa
+          "$RUNNER_TEMP/release-builds"/Stolen-in-60-Seconds-macOS-arm64.zip
+        )
+        for file in "${files[@]}"; do
+          test -s "$file"
+        done
+
+        tag="$RELEASE_TAG"
+        tag_ref=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" \
+          --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
+        if [[ -n "$tag_ref" ]]; then
+          tag_sha=$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)
+          if [[ "$tag_sha" != "$TARGET_SHA" ]]; then
+            echo "::error::Tag $tag already points to a different commit."
+            exit 1
+          fi
+        fi
+
+        existing=$(gh release view "$tag" --json isDraft,targetCommitish \
+          --jq '[.isDraft, .targetCommitish] | @tsv' 2>/dev/null || true)
+        IFS=$'\t' read -r draft draft_target <<< "$existing"
+        case "$draft" in
+          false) exit 0 ;;
+          true)
+            if [[ -z "$tag_ref" && "$draft_target" != "$TARGET_SHA" ]]; then
+              echo "::error::Draft $tag already targets a different commit."
+              exit 1
+            fi
+            gh release upload "$tag" "${files[@]}" --clobber
+            ;;
+          *)
+            cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+        Both mobile IPAs require signing before installation. The Apple Silicon Mac app is ad hoc signed.
+        EOF
+            label="${tag#build-}"
+            if [[ "$PRERELEASE" == true ]]; then label="${TARGET_SHA:0:12}"; fi
+            gh release create "$tag" "${files[@]}" --target "$TARGET_SHA" --draft \
+              --prerelease="$PRERELEASE" --title "Stolen in 60 Seconds $label" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+            ;;
+        esac
+        gh release edit "$tag" --draft=false --prerelease="$PRERELEASE"

@@ -1,17 +1,40 @@
 name: Prerelease
 
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [master]
 
 permissions:
-  contents: read
+  actions: read
+  contents: write
 
 jobs:
   prerelease:
-    if: "!github.event.deleted"
-    permissions:
-      contents: write
-    uses: ./.github/workflows/build-publish.yml
-    with:
-      prerelease: true
+    name: Prerelease
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-build-${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          sparse-checkout: .github/actions/publish
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-builds
+          path: ${{ runner.temp }}/release-builds
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: ./.github/actions/publish
+        with:
+          sha: ${{ github.event.workflow_run.head_sha }}
+          tag: build-${{ github.event.workflow_run.head_sha }}
+          prerelease: 'true'

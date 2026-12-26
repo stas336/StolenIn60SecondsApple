@@ -108,10 +108,11 @@ collect them in `.build/release`. Pass a directory to choose a different locatio
 
 ## GitHub Actions releases
 
-[Tests](.github/workflows/test.yml) runs the regression suite on pull requests.
-On a push to `master`, [Prerelease](.github/workflows/prerelease.yml) runs the
-tests and, if they pass, builds and verifies all three packages on one Mac.
-A separate job publishes the prerelease tagged `build-<commit SHA>`.
+[Tests](.github/workflows/test.yml) runs the regression suite on pull requests
+and every push to `master`, including merges. On a push to `master`, the same
+Mac builds and verifies all three packages after the tests pass.
+[Prerelease](.github/workflows/prerelease.yml) then publishes those packages
+under `build-<commit SHA>` for the tested commit.
 
 To publish a versioned [Release](.github/workflows/release.yml), open
 **Actions → Release → Run workflow**, select `master`, and enter a version
